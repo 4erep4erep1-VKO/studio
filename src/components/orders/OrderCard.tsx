@@ -133,7 +133,7 @@ export const OrderCard = React.memo(function OrderCard({ order, onView, onEdit, 
           <div className="grid grid-cols-2 gap-2">
             {reportPhotos.slice(0, 4).map((photo, index) => (
               <a key={`${photo}-${index}`} href={photo} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-md border border-border">
-                <img src={photo} alt={`Фотоотчет ${index + 1}`} className="h-24 w-full object-cover transition hover:scale-105" />
+                <img src={photo} alt={`Фотоотчет ${index + 1}`} loading="lazy" decoding="async" className="h-24 w-full object-cover transition hover:scale-105" />
               </a>
             ))}
           </div>

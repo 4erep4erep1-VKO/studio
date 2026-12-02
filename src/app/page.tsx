@@ -19,33 +19,112 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
-async function fetchAllOrders(searchQuery = '') {
-  const sanitizedQuery = searchQuery.trim().replace(/[,()]/g, ' ');
-  const filter = sanitizedQuery
-    ? `title.ilike.%${sanitizedQuery}%,description.ilike.%${sanitizedQuery}%`
-    : null;
-  let countQuery = supabase.from('orders').select('*', { count: 'exact', head: true });
-  if (filter) countQuery = countQuery.or(filter);
+const COMPLETED_PAGE_SIZE = 30;
+const SEARCH_RESULTS_LIMIT = 200;
 
-  const { count, error: countError } = await countQuery;
-  if (countError) throw countError;
+function mergeOrdersWithProfiles(rawOrders: any[], profilesMap: Map<string, any>): Order[] {
+  return (rawOrders || []).map((order: any) => {
+    const assignedProfile = order.assigned_to ? profilesMap.get(order.assigned_to) : undefined;
+    const creatorProfile = order.created_by ? profilesMap.get(order.created_by) : undefined;
+
+    return {
+      ...order,
+      profiles: assignedProfile ? {
+        full_name: assignedProfile.full_name,
+        telegram_chat_id: assignedProfile.telegram_chat_id
+      } : null,
+      creator_name: creatorProfile ? creatorProfile.full_name : 'Админ'
+    };
+  });
+}
+
+async function fetchCompletedOrdersPage({
+  offset = 0,
+  limit = COMPLETED_PAGE_SIZE,
+  workerId = 'all',
+  onlyGeneral = false,
+}: {
+  offset?: number;
+  limit?: number;
+  workerId?: string;
+  onlyGeneral?: boolean;
+}) {
+  let query = supabase
+    .from('orders')
+    .select('*', { count: 'exact' })
+    .eq('status', 'completed')
+    .order('created_at', { ascending: false });
+
+  if (workerId === 'unassigned') {
+    query = query.is('assigned_to', null);
+  } else if (workerId && workerId !== 'all') {
+    query = query.eq('assigned_to', workerId);
+  }
+
+  if (onlyGeneral) {
+    query = query.eq('is_general', true);
+  }
+
+  const { data, count, error } = await query.range(offset, offset + limit - 1);
+  if (error) throw error;
+
+  return { orders: data || [], count: count || 0 };
+}
+
+async function fetchMatchingOrders(searchQuery: string) {
+  const sanitizedQuery = searchQuery.trim().replace(/[,()]/g, ' ');
+  if (!sanitizedQuery) return [];
+
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .or(`title.ilike.%${sanitizedQuery}%,description.ilike.%${sanitizedQuery}%`)
+    .order('created_at', { ascending: false })
+    .limit(SEARCH_RESULTS_LIMIT);
+
+  if (error) throw error;
+  return data || [];
+}
+
+async function fetchOrdersForExport(startDate: string, endDate: string) {
+  const startIso = startDate
+    ? (() => {
+        const d = new Date(startDate);
+        d.setHours(0, 0, 0, 0);
+        return d.toISOString();
+      })()
+    : null;
+  const endIso = endDate
+    ? (() => {
+        const d = new Date(endDate);
+        d.setHours(23, 59, 59, 999);
+        return d.toISOString();
+      })()
+    : null;
 
   const orders: any[] = [];
   let offset = 0;
-  while (offset < (count || 0)) {
-    let pageQuery = supabase.from('orders').select('*').order('created_at', { ascending: false });
-    if (filter) pageQuery = pageQuery.or(filter);
 
-    const { data, error } = await pageQuery.range(offset, offset + 999);
+  while (true) {
+    let query = supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (startIso) query = query.gte('created_at', startIso);
+    if (endIso) query = query.lte('created_at', endIso);
+
+    const { data, error } = await query.range(offset, offset + 999);
     if (error) throw error;
 
     const page = data || [];
     if (page.length === 0) break;
     orders.push(...page);
+    if (page.length < 1000) break;
     offset += page.length;
   }
 
-  return { orders, count: count || 0 };
+  return orders;
 }
 
 function getAlmatyDateString(date: Date): string {
@@ -98,7 +177,13 @@ function getDepartmentLabel(department?: string | null) {
 }
 
 export default function Dashboard() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [activeOrders, setActiveOrders] = useState<Order[]>([]);
+  const [completedOrdersList, setCompletedOrdersList] = useState<Order[]>([]);
+  const [completedTotalForFilter, setCompletedTotalForFilter] = useState(0);
+  const [loadingMoreCompleted, setLoadingMoreCompleted] = useState(false);
+  const [kanbanSearchResults, setKanbanSearchResults] = useState<Order[] | null>(null);
+  const [isSearchingKanban, setIsSearchingKanban] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [listSearchResults, setListSearchResults] = useState<Order[] | null>(null);
   const [totalOrdersCount, setTotalOrdersCount] = useState(0);
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -138,16 +223,47 @@ export default function Dashboard() {
   
   const { toast } = useToast();
 
+  const orders = useMemo(
+    () => [...activeOrders, ...completedOrdersList],
+    [activeOrders, completedOrdersList]
+  );
+
   const profilesRef = useRef<any[]>(profiles);
   profilesRef.current = profiles;
 
   const ordersRef = useRef<Order[]>(orders);
   ordersRef.current = orders;
 
+  const kanbanSearchResultsRef = useRef<Order[] | null>(kanbanSearchResults);
+  kanbanSearchResultsRef.current = kanbanSearchResults;
+
+  const listSearchResultsRef = useRef<Order[] | null>(listSearchResults);
+  listSearchResultsRef.current = listSearchResults;
+
+  const completedCountRef = useRef(COMPLETED_PAGE_SIZE);
+  completedCountRef.current = Math.max(COMPLETED_PAGE_SIZE, completedOrdersList.length);
+
+  const selectedWorkerIdRef = useRef(selectedWorkerId);
+  selectedWorkerIdRef.current = selectedWorkerId;
+
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
   const currentUserIdRef = useRef<string | null>(currentUserId);
   currentUserIdRef.current = currentUserId;
 
   const searchRequestIdRef = useRef(0);
+  const kanbanSearchRequestIdRef = useRef(0);
+  const completedRequestIdRef = useRef(0);
+  const prevCompletedFilterRef = useRef<{ workerId: string; onlyGeneral: boolean } | null>(null);
+
+  const findOrderById = useCallback((id: string) => {
+    return (
+      ordersRef.current.find(o => o.id === id) ||
+      kanbanSearchResultsRef.current?.find(o => o.id === id) ||
+      listSearchResultsRef.current?.find(o => o.id === id)
+    );
+  }, []);
 
   const handleEditOrder = useCallback((id: string) => {
     if (!currentUserIdRef.current) {
@@ -245,18 +361,35 @@ export default function Dashboard() {
   const fetchAllData = useCallback(async () => {
     try {
       const [
-        { orders: rawOrders, count: totalCount },
+        { data: rawActiveOrders, error: activeError },
+        { orders: rawCompletedOrders, count: completedFilterCount },
+        { count: totalCount, error: totalCountError },
         { count: doneCount, error: doneCountError },
         { count: cancelledCount, error: cancelledCountError },
-        { data: rawProfiles },
+        { data: rawProfiles, error: profilesError },
       ] = await Promise.all([
-        fetchAllOrders(),
+        supabase
+          .from('orders')
+          .select('*')
+          .in('status', ['new', 'in_progress'])
+          .order('created_at', { ascending: false }),
+        fetchCompletedOrdersPage({
+          offset: 0,
+          limit: completedCountRef.current,
+          workerId: selectedWorkerIdRef.current,
+          onlyGeneral: activeTabRef.current === 'general',
+        }),
+        supabase.from('orders').select('id', { count: 'exact', head: true }),
         supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'completed'),
         supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'cancelled'),
         supabase.from('profiles').select('*').order('full_name', { ascending: true }),
       ]);
+
+      if (activeError) throw activeError;
+      if (totalCountError) throw totalCountError;
       if (doneCountError) throw doneCountError;
       if (cancelledCountError) throw cancelledCountError;
+      if (profilesError) throw profilesError;
 
       if (rawProfiles) setProfiles(rawProfiles);
       const profilesMap = new Map((rawProfiles || []).map((p: any) => [p.id, p]));
@@ -265,29 +398,48 @@ export default function Dashboard() {
       const done = doneCount || 0;
       const cancelled = cancelledCount || 0;
       setStats({ total, done, cancelled });
-      setTotalOrdersCount(totalCount || 0);
+      setTotalOrdersCount(total);
 
-      const mergedOrders = (rawOrders || []).map((order: any) => {
-        const assignedProfile = order.assigned_to ? profilesMap.get(order.assigned_to) : undefined;
-        const creatorProfile = order.created_by ? profilesMap.get(order.created_by) : undefined;
-
-        return {
-          ...order,
-          profiles: assignedProfile ? {
-            full_name: assignedProfile.full_name,
-            telegram_chat_id: assignedProfile.telegram_chat_id
-          } : null,
-          creator_name: creatorProfile ? creatorProfile.full_name : 'Админ'
-        };
-      });
-
-      setOrders(mergedOrders);
+      setActiveOrders(mergeOrdersWithProfiles(rawActiveOrders || [], profilesMap));
+      setCompletedOrdersList(mergeOrdersWithProfiles(rawCompletedOrders, profilesMap));
+      setCompletedTotalForFilter(completedFilterCount);
     } catch (error: any) {
       console.error("Ошибка загрузки:", error.message);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const loadMoreCompleted = useCallback(async () => {
+    if (loadingMoreCompleted) return;
+    setLoadingMoreCompleted(true);
+    const requestId = ++completedRequestIdRef.current;
+
+    try {
+      const { orders: nextRaw, count } = await fetchCompletedOrdersPage({
+        offset: completedOrdersList.length,
+        limit: COMPLETED_PAGE_SIZE,
+        workerId: selectedWorkerIdRef.current,
+        onlyGeneral: activeTabRef.current === 'general',
+      });
+
+      if (requestId !== completedRequestIdRef.current) return;
+
+      const profilesMap = new Map(profilesRef.current.map((p: any) => [p.id, p]));
+      const nextMerged = mergeOrdersWithProfiles(nextRaw, profilesMap);
+
+      setCompletedOrdersList((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const uniqueNext = nextMerged.filter((item) => !seen.has(item.id));
+        return [...prev, ...uniqueNext];
+      });
+      setCompletedTotalForFilter(count);
+    } catch (error: any) {
+      console.error('Ошибка догрузки завершённых заказов:', error.message);
+    } finally {
+      setLoadingMoreCompleted(false);
+    }
+  }, [completedOrdersList.length, loadingMoreCompleted]);
 
   const searchOrders = useCallback(async (query: string) => {
     const requestId = ++searchRequestIdRef.current;
@@ -299,7 +451,7 @@ export default function Dashboard() {
 
     let rawOrders: any[];
     try {
-      ({ orders: rawOrders } = await fetchAllOrders(trimmedQuery));
+      rawOrders = await fetchMatchingOrders(trimmedQuery);
     } catch (error: any) {
       console.error('Ошибка поиска заказов:', error.message);
       return;
@@ -308,22 +460,80 @@ export default function Dashboard() {
     if (requestId !== searchRequestIdRef.current) return;
 
     const profilesMap = new Map(profilesRef.current.map((profile: any) => [profile.id, profile]));
-    const results = rawOrders.map((order: any) => {
-      const assignedProfile = order.assigned_to ? profilesMap.get(order.assigned_to) : undefined;
-      const creatorProfile = order.created_by ? profilesMap.get(order.created_by) : undefined;
-
-      return {
-        ...order,
-        profiles: assignedProfile ? {
-          full_name: assignedProfile.full_name,
-          telegram_chat_id: assignedProfile.telegram_chat_id
-        } : null,
-        creator_name: creatorProfile ? creatorProfile.full_name : 'Админ'
-      };
-    });
-
-    setListSearchResults(results);
+    setListSearchResults(mergeOrdersWithProfiles(rawOrders, profilesMap));
   }, []);
+
+  const isGeneralOnly = activeTab === 'general';
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      prevCompletedFilterRef.current = null;
+      return;
+    }
+
+    if (!prevCompletedFilterRef.current) {
+      prevCompletedFilterRef.current = { workerId: selectedWorkerId, onlyGeneral: isGeneralOnly };
+      return;
+    }
+
+    if (
+      prevCompletedFilterRef.current.workerId === selectedWorkerId &&
+      prevCompletedFilterRef.current.onlyGeneral === isGeneralOnly
+    ) {
+      return;
+    }
+
+    prevCompletedFilterRef.current = { workerId: selectedWorkerId, onlyGeneral: isGeneralOnly };
+    const requestId = ++completedRequestIdRef.current;
+
+    (async () => {
+      try {
+        const { orders: rawCompleted, count } = await fetchCompletedOrdersPage({
+          offset: 0,
+          limit: COMPLETED_PAGE_SIZE,
+          workerId: selectedWorkerId,
+          onlyGeneral: isGeneralOnly,
+        });
+        if (requestId !== completedRequestIdRef.current) return;
+        const profilesMap = new Map(profilesRef.current.map((p: any) => [p.id, p]));
+        setCompletedOrdersList(mergeOrdersWithProfiles(rawCompleted, profilesMap));
+        setCompletedTotalForFilter(count);
+      } catch (error: any) {
+        console.error('Ошибка фильтрации завершённых заказов:', error.message);
+      }
+    })();
+  }, [isAuthenticated, selectedWorkerId, isGeneralOnly]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      ++kanbanSearchRequestIdRef.current;
+      setKanbanSearchResults(null);
+      setIsSearchingKanban(false);
+      return;
+    }
+
+    const requestId = ++kanbanSearchRequestIdRef.current;
+    setIsSearchingKanban(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const rawOrders = await fetchMatchingOrders(trimmed);
+        if (requestId !== kanbanSearchRequestIdRef.current) return;
+        const profilesMap = new Map(profilesRef.current.map((p: any) => [p.id, p]));
+        setKanbanSearchResults(mergeOrdersWithProfiles(rawOrders, profilesMap));
+      } catch (error: any) {
+        console.error('Ошибка поиска по канбану:', error.message);
+      } finally {
+        if (requestId === kanbanSearchRequestIdRef.current) {
+          setIsSearchingKanban(false);
+        }
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [isAuthenticated, searchQuery]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -445,7 +655,7 @@ export default function Dashboard() {
       if (error) throw error;
 
       const worker = profiles.find(p => p.id === workerId);
-      const order = orders.find(o => o.id === assigningOrderId);
+      const order = findOrderById(assigningOrderId);
       if (worker?.telegram_chat_id) {
         await notifyTelegram(
           worker.telegram_chat_id,
@@ -470,7 +680,7 @@ export default function Dashboard() {
     if (!completingOrderId) return;
     setIsCompletingOrder(true);
     try {
-      const order = orders.find(item => item.id === completingOrderId);
+      const order = findOrderById(completingOrderId);
       if (!order) throw new Error('Заказ не найден. Обновите список и попробуйте снова.');
       if (completionPhotos.some(file => !file.type.startsWith('image/'))) {
         throw new Error('Фотоотчет должен содержать только изображения.');
@@ -549,7 +759,7 @@ export default function Dashboard() {
         .eq('id', id);
       if (error) throw error;
 
-      const orderTitle = ordersRef.current.find(o => o.id === id)?.title || 'Неизвестный объект';
+      const orderTitle = findOrderById(id)?.title || 'Неизвестный объект';
       const text = `🛠 <b>ПЕРЕДАНО МОНТАЖНИКАМ!</b>\n\nНапечатанный баннер готов:\n📍 Объект: <b>${orderTitle}</b>\n\nЗайдите в раздел «🆓 Свободные заказы» в боте.`;
       await notifyTelegram(GROUP_ID, text);
 
@@ -561,23 +771,18 @@ export default function Dashboard() {
   }, [fetchAllData, notifyTelegram, toast]);
 
   const executeExport = async () => {
-    let filteredForExport = orders;
-    if (exportStart) {
-      const start = new Date(exportStart);
-      start.setHours(0, 0, 0, 0);
-      filteredForExport = filteredForExport.filter(o => new Date(o.created_at) >= start);
-    }
-    if (exportEnd) {
-      const end = new Date(exportEnd);
-      end.setHours(23, 59, 59, 999);
-      filteredForExport = filteredForExport.filter(o => new Date(o.created_at) <= end);
-    }
-    if (filteredForExport.length === 0) {
-      alert("Нет заказов за выбранный период");
-      return;
-    }
-
+    if (isExporting) return;
+    setIsExporting(true);
     try {
+      const rawOrders = await fetchOrdersForExport(exportStart, exportEnd);
+      if (rawOrders.length === 0) {
+        alert("Нет заказов за выбранный период");
+        return;
+      }
+
+      const profilesMap = new Map(profilesRef.current.map((p: any) => [p.id, p]));
+      const filteredForExport = mergeOrdersWithProfiles(rawOrders, profilesMap);
+
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       const sheetData = [
         [
@@ -612,6 +817,8 @@ export default function Dashboard() {
     } catch (err: any) {
       console.error('Ошибка экспорта в Excel:', err);
       alert('Не удалось сформировать Excel файл: ' + (err?.message || 'Неизвестная ошибка'));
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -638,10 +845,7 @@ export default function Dashboard() {
     if (!error) fetchAllData();
   };
 
-  const inProgressCount = useMemo(
-    () => orders.filter(o => o.status === 'new' || o.status === 'in_progress').length,
-    [orders]
-  );
+  const inProgressCount = activeOrders.length;
 
   const workloadStats = useMemo(() => {
     const todayStr = getAlmatyDateString(new Date());
@@ -651,7 +855,7 @@ export default function Dashboard() {
     let freeActiveCount = 0;
     let urgentActiveCount = 0;
 
-    for (const order of orders) {
+    for (const order of activeOrders) {
       if (order.status === 'completed' || order.status === 'cancelled') continue;
       const urgent = isOrderUrgent(order.deadline, todayStr);
       if (urgent) urgentActiveCount += 1;
@@ -725,13 +929,17 @@ export default function Dashboard() {
       sortedStaffForTeam,
       sortedInstallersForAssign,
     };
-  }, [orders, profiles, staffSortBy]);
+  }, [activeOrders, profiles, staffSortBy]);
 
   const filteredOrders = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    return orders.filter((o: any) => {
-      const matchesSearch = (o.title || '').toLowerCase().includes(query);
-      if (!matchesSearch) return false;
+    const query = searchQuery.trim().toLowerCase();
+    const sourceOrders = query && kanbanSearchResults ? kanbanSearchResults : orders;
+    return sourceOrders.filter((o: any) => {
+      if (query) {
+        const matchesTitle = (o.title || '').toLowerCase().includes(query);
+        const matchesDescription = (o.description || '').toLowerCase().includes(query);
+        if (!matchesTitle && !matchesDescription) return false;
+      }
       if (selectedWorkerId === 'unassigned') {
         if (o.assigned_to) return false;
       } else if (selectedWorkerId !== 'all') {
@@ -742,7 +950,7 @@ export default function Dashboard() {
       if (activeTab === 'general') return o.is_general === true;
       return true;
     });
-  }, [orders, searchQuery, activeTab, selectedWorkerId]);
+  }, [orders, kanbanSearchResults, searchQuery, activeTab, selectedWorkerId]);
 
   const { newOrders, inProgressOrders, completedOrders } = useMemo(() => {
     const grouped = {
@@ -898,6 +1106,10 @@ export default function Dashboard() {
                 orders={listSearchResults ?? orders}
                 totalOrdersCount={totalOrdersCount}
                 onSearch={searchOrders}
+                hasMore={completedOrdersList.length < completedTotalForFilter}
+                loadingMore={loadingMoreCompleted}
+                remainingCount={Math.max(0, completedTotalForFilter - completedOrdersList.length)}
+                onLoadMore={loadMoreCompleted}
                 onEdit={handleEditOrder}
                 onDuplicate={openDuplicateOrder}
                 onDelete={handleDelete}
@@ -912,7 +1124,12 @@ export default function Dashboard() {
               // РЕЖИМ КАНБАНА
               <>
                 <div className="flex flex-col lg:flex-row gap-3 mb-6 items-stretch lg:items-center">
-                  <input placeholder="Поиск..." className="h-10 px-3 flex-grow w-full lg:max-w-sm bg-card border border-border rounded-lg outline-none focus:border-primary" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                  <input
+                    placeholder={isSearchingKanban ? "Поиск по всем заказам..." : "Поиск..."}
+                    className="h-10 px-3 flex-grow w-full lg:max-w-sm bg-card border border-border rounded-lg outline-none focus:border-primary"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                  />
                   <div className="flex items-center gap-2 w-full lg:w-auto">
                     <select
                       value={selectedWorkerId}
@@ -1001,7 +1218,14 @@ export default function Dashboard() {
 
                 {/* КОЛОНКА 3: ГОТОВО */}
                 <div className="w-full min-w-0 md:min-w-[320px] md:flex-1 bg-emerald-500/5 border border-emerald-500/20 p-4 rounded-xl flex flex-col gap-4">
-                  <h3 className="font-bold border-b border-emerald-500/20 pb-2 flex justify-between">✅ Готово <span>{completedOrders.length}</span></h3>
+                  <h3 className="font-bold border-b border-emerald-500/20 pb-2 flex justify-between">
+                    ✅ Готово{' '}
+                    <span>
+                      {!searchQuery.trim() && completedTotalForFilter > completedOrders.length
+                        ? `${completedOrders.length} / ${completedTotalForFilter}`
+                        : completedOrders.length}
+                    </span>
+                  </h3>
                   {completedOrders.map((o: any) => (
                     <OrderCard
                       key={o.id}
@@ -1017,6 +1241,19 @@ export default function Dashboard() {
                       isAdmin={isAdmin}
                     />
                   ))}
+                  {activeTab !== 'active' && !searchQuery.trim() && completedOrdersList.length < completedTotalForFilter && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={loadMoreCompleted}
+                      disabled={loadingMoreCompleted}
+                      className="w-full border-emerald-500/30 bg-card/70 hover:bg-emerald-500/10 text-foreground font-bold rounded-xl"
+                    >
+                      {loadingMoreCompleted
+                        ? 'Загрузка...'
+                        : `Показать ещё (+${Math.min(COMPLETED_PAGE_SIZE, completedTotalForFilter - completedOrdersList.length)} из ${completedTotalForFilter - completedOrdersList.length})`}
+                    </Button>
+                  )}
                 </div>
 
               </div>
@@ -1228,7 +1465,9 @@ export default function Dashboard() {
             <div className="flex flex-col gap-4 py-2">
               <div><label className="block text-xs font-bold text-muted-foreground uppercase mb-1">С даты:</label><input type="date" value={exportStart} onChange={e => setExportStart(e.target.value)} className="w-full h-10 px-3 bg-background border border-border rounded outline-none focus:border-primary" /></div>
               <div><label className="block text-xs font-bold text-muted-foreground uppercase mb-1">По дату:</label><input type="date" value={exportEnd} onChange={e => setExportEnd(e.target.value)} className="w-full h-10 px-3 bg-background border border-border rounded outline-none focus:border-primary" /></div>
-              <Button onClick={executeExport} className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold mt-2">Скачать таблицу</Button>
+              <Button onClick={executeExport} disabled={isExporting} className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold mt-2">
+                {isExporting ? 'Формирование...' : 'Скачать таблицу'}
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -1418,7 +1657,7 @@ export default function Dashboard() {
                     <div className="grid grid-cols-2 gap-3">
                       {viewingOrder.image_urls && Array.isArray(viewingOrder.image_urls) && viewingOrder.image_urls.map((url: string, idx: number) => (
                         <a key={`preview-${idx}`} href={url} target="_blank" rel="noopener noreferrer" className="relative group overflow-hidden rounded-lg border border-border">
-                          <img src={url} alt={`Изображение ${idx + 1}`} className="w-full h-auto object-cover group-hover:scale-105 transition" />
+                          <img src={url} alt={`Изображение ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-auto object-cover group-hover:scale-105 transition" />
                           <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1.5 py-0.5 text-[10px] font-bold text-foreground">📷 Фото</span>
                         </a>
                       ))}

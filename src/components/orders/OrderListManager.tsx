@@ -5,11 +5,16 @@ import { Grid3x3, List, LayoutGrid, ChevronDown, Eye, Pencil, Copy, Image as Ima
 import { OrderCard } from './OrderCard';
 import { OrderTemplate } from '@/lib/types';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Button } from '@/components/ui/button';
 
 interface OrderListManagerProps {
   orders: any[];
   totalOrdersCount?: number;
   onSearch?: (query: string) => void;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  remainingCount?: number;
+  onLoadMore?: () => void;
   onEdit: (orderId: string) => void;
   onDuplicate?: (order: OrderTemplate) => void;
   onDelete: (id: string, assignedToChatId: string | null, title: string, status?: string) => void;
@@ -25,6 +30,10 @@ export default function OrderListManager({
   orders,
   totalOrdersCount,
   onSearch,
+  hasMore = false,
+  loadingMore = false,
+  remainingCount = 0,
+  onLoadMore,
   onEdit,
   onDuplicate,
   onDelete,
@@ -145,7 +154,15 @@ export default function OrderListManager({
         </div>
 
         <div className="mt-3 text-xs text-muted-foreground font-medium">
-          Найдено заказов: <span className="font-bold text-foreground">{sortedOrders.length}</span> / {totalOrdersCount ?? orders.length}
+          {hasMore && !searchQuery.trim() ? (
+            <>
+              Показано заказов: <span className="font-bold text-foreground">{sortedOrders.length}</span> из {totalOrdersCount ?? orders.length}
+            </>
+          ) : (
+            <>
+              Найдено заказов: <span className="font-bold text-foreground">{sortedOrders.length}</span> / {totalOrdersCount ?? orders.length}
+            </>
+          )}
         </div>
       </div>
 
@@ -234,6 +251,24 @@ export default function OrderListManager({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {hasMore && !searchQuery.trim() && onLoadMore && (
+          <div className="flex justify-center pt-5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onLoadMore}
+              disabled={loadingMore}
+              className="rounded-xl font-bold px-6"
+            >
+              {loadingMore
+                ? 'Загрузка...'
+                : remainingCount > 0
+                  ? `Показать ещё (+${Math.min(30, remainingCount)} из ${remainingCount})`
+                  : 'Показать ещё'}
+            </Button>
           </div>
         )}
       </div>
