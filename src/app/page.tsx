@@ -714,7 +714,6 @@ export default function Dashboard() {
     });
 
     const sortedInstallersForAssign = [...staffWithWorkload]
-      .filter((p) => p.role !== 'admin')
       .sort((a, b) => a.activeCount - b.activeCount || a.displayName.localeCompare(b.displayName, 'ru'));
 
     return {
