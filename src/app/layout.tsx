@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           enableSystem
           disableTransitionOnChange
         >
-          <header className="sticky top-0 z-30 px-4 py-3 flex justify-between items-center gap-3 border-b border-border/80 bg-card/85 backdrop-blur-md shadow-sm supports-[backdrop-filter]:bg-card/75">
+          <header className="sticky top-0 z-30 px-4 py-3 flex justify-between items-center gap-3 glass-header">
             <Link href="/" className="flex items-center gap-2.5 shrink-0">
               <Image
                 src="/Logo2.png"

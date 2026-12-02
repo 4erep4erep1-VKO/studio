@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Grid3x3, List, LayoutGrid, ChevronDown, Eye, Pencil, Copy, Image as ImageIcon } from 'lucide-react';
 import { OrderCard } from './OrderCard';
 import { OrderTemplate } from '@/lib/types';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 interface OrderListManagerProps {
   orders: any[];
@@ -84,7 +85,7 @@ export default function OrderListManager({
   return (
     <div className="space-y-4">
       {/* ПАНЕЛЬ УПРАВЛЕНИЯ */}
-      <div className="bg-card border border-border p-4 rounded-xl shadow-sm">
+      <div className="bg-card border border-border p-4 rounded-xl glass-card-sheen squircle">
         <div className="mb-4">
           <input
             type="text"
@@ -114,34 +115,33 @@ export default function OrderListManager({
           </div>
 
           {/* Кнопки переключения вида (Добавлена плитка) */}
-          <div className="flex bg-background border border-border rounded-lg p-1 w-full md:w-auto gap-1">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`flex-1 md:flex-none h-9 flex items-center justify-center gap-2 px-3 rounded-md text-sm font-bold transition whitespace-nowrap ${viewMode === 'grid' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-              title="Крупная сетка"
-            >
-              <Grid3x3 className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline">Плитки</span>
-            </button>
-            
-            <button
-              onClick={() => setViewMode('compact')}
-              className={`flex-1 md:flex-none h-9 flex items-center justify-center gap-2 px-3 rounded-md text-sm font-bold transition whitespace-nowrap ${viewMode === 'compact' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-              title="Мелкая сетка"
-            >
-              <LayoutGrid className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline">Мелкая плитка</span>
-            </button>
-
-            <button
-              onClick={() => setViewMode('list')}
-              className={`flex-1 md:flex-none h-9 flex items-center justify-center gap-2 px-3 rounded-md text-sm font-bold transition whitespace-nowrap ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-              title="Вид списком"
-            >
-              <List className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline">Список</span>
-            </button>
-          </div>
+          <SegmentedControl
+            value={viewMode}
+            onValueChange={setViewMode}
+            fullWidth
+            className="md:w-auto"
+            ariaLabel="Режим сетки заказов"
+            options={[
+              {
+                value: 'grid',
+                label: <span className="hidden lg:inline">Плитки</span>,
+                icon: <Grid3x3 className="w-4 h-4 shrink-0" />,
+                title: 'Крупная сетка',
+              },
+              {
+                value: 'compact',
+                label: <span className="hidden lg:inline">Мелкая плитка</span>,
+                icon: <LayoutGrid className="w-4 h-4 shrink-0" />,
+                title: 'Мелкая сетка',
+              },
+              {
+                value: 'list',
+                label: <span className="hidden lg:inline">Список</span>,
+                icon: <List className="w-4 h-4 shrink-0" />,
+                title: 'Вид списком',
+              },
+            ]}
+          />
         </div>
 
         <div className="mt-3 text-xs text-muted-foreground font-medium">
@@ -168,8 +168,8 @@ export default function OrderListManager({
           /* РЕЖИМ МЕЛКОЙ ПЛИТКИ */
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5">
             {sortedOrders.map((order) => (
-              <div 
-                key={order.id} 
+              <div
+                key={order.id}
                 className="bg-card border border-border p-2.5 rounded-lg hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between min-h-[136px] cursor-pointer group relative shadow-sm min-w-0"
                 onClick={() => onView(order)}
               >
@@ -186,16 +186,16 @@ export default function OrderListManager({
                 </div>
 
                 <div className="mt-auto pt-2">
-                   {order.deadline && (
-                      <div className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium mb-1.5">
-                        📅 {new Date(order.deadline).toLocaleDateString('ru-RU', { month: 'numeric', day: 'numeric' })}
-                      </div>
-                   )}
-                   <div className="flex items-center gap-1.5">
-                      <button onClick={(e) => { e.stopPropagation(); onDuplicate?.(order); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Как образец" aria-label={`Создать заказ по образцу: ${order.title}`}><Copy className="w-3.5 h-3.5"/></button>
-                      <button onClick={(e) => { e.stopPropagation(); onEdit(order.id); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Редактировать" aria-label={`Редактировать заказ: ${order.title}`}><Pencil className="w-3.5 h-3.5"/></button>
-                      <button onClick={(e) => { e.stopPropagation(); onView(order); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Открыть" aria-label={`Открыть заказ: ${order.title}`}><Eye className="w-3.5 h-3.5"/></button>
-                   </div>
+                  {order.deadline && (
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium mb-1.5">
+                      📅 {new Date(order.deadline).toLocaleDateString('ru-RU', { month: 'numeric', day: 'numeric' })}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={(e) => { e.stopPropagation(); onDuplicate?.(order); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Как образец" aria-label={`Создать заказ по образцу: ${order.title}`}><Copy className="w-3.5 h-3.5" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); onEdit(order.id); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Редактировать" aria-label={`Редактировать заказ: ${order.title}`}><Pencil className="w-3.5 h-3.5" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); onView(order); }} className="h-7 w-7 inline-flex items-center justify-center bg-background border border-border rounded hover:text-primary hover:border-primary transition active:scale-[0.97]" title="Открыть" aria-label={`Открыть заказ: ${order.title}`}><Eye className="w-3.5 h-3.5" /></button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -217,7 +217,7 @@ export default function OrderListManager({
                     <div className="text-xs text-muted-foreground flex items-center gap-2.5 flex-wrap">
                       {order.deadline && <span className="flex items-center gap-1 whitespace-nowrap">📅 {new Date(order.deadline).toLocaleDateString('ru-RU')}</span>}
                       <span className={`text-[10px] font-bold ${order.department === 'print' ? 'text-purple-500 dark:text-purple-400' : order.department === 'production' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-500 dark:text-blue-400'}`}>
-                         {order.department === 'print' ? '🖨 ПЕЧАТЬ' : order.department === 'production' ? '🏭 ИЗГОТОВЛЕНИЕ' : '🛠 МОНТАЖ'}
+                        {order.department === 'print' ? '🖨 ПЕЧАТЬ' : order.department === 'production' ? '🏭 ИЗГОТОВЛЕНИЕ' : '🛠 МОНТАЖ'}
                       </span>
                       {photoCount > 0 && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
@@ -227,9 +227,9 @@ export default function OrderListManager({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => onView(order)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Открыть" aria-label={`Открыть заказ: ${order.title}`}><Eye className="w-4 h-4"/></button>
-                    <button onClick={() => onDuplicate?.(order)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Как образец" aria-label={`Создать заказ по образцу: ${order.title}`}><Copy className="w-4 h-4"/></button>
-                    <button onClick={() => onEdit(order.id)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Редактировать" aria-label={`Редактировать заказ: ${order.title}`}><Pencil className="w-4 h-4"/></button>
+                    <button onClick={() => onView(order)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Открыть" aria-label={`Открыть заказ: ${order.title}`}><Eye className="w-4 h-4" /></button>
+                    <button onClick={() => onDuplicate?.(order)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Как образец" aria-label={`Создать заказ по образцу: ${order.title}`}><Copy className="w-4 h-4" /></button>
+                    <button onClick={() => onEdit(order.id)} className="h-8 w-8 inline-flex items-center justify-center bg-background border border-border rounded-md hover:bg-primary hover:text-primary-foreground transition active:scale-[0.97]" title="Редактировать" aria-label={`Редактировать заказ: ${order.title}`}><Pencil className="w-4 h-4" /></button>
                   </div>
                 </div>
               );

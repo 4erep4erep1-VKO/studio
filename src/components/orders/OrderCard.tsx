@@ -1,6 +1,6 @@
 // components/orders/OrderCard.tsx
 import React from 'react';
-import { Trash2, CheckCircle, User, UserPlus, Truck, Copy, Pencil, Image as ImageIcon } from 'lucide-react';
+import { Trash2, CheckCircle, User, UserPlus, Truck, Copy, Pencil, Image as ImageIcon, Printer, Factory, Wrench } from 'lucide-react';
 import { OrderTemplate } from '@/lib/types';
 
 interface OrderCardProps {
@@ -57,19 +57,19 @@ export const OrderCard = React.memo(function OrderCard({ order, onView, onEdit, 
         : 'bg-blue-500';
 
   // Добавили relative, чтобы абсолютная рамка легла ровно по краям карточки
-  const containerClass = `relative overflow-hidden p-5 rounded-xl shadow-sm hover:shadow-md hover:-translate-y-0.5 hover:border-primary/35 transition-all duration-200 flex flex-col justify-between min-h-[310px] h-full bg-card border border-border`;
+  const containerClass = `relative overflow-hidden p-5 rounded-xl glass-card-sheen squircle hover:shadow-md hover:-translate-y-0.5 hover:border-primary/35 transition-all duration-200 flex flex-col justify-between min-h-[310px] h-full bg-card border border-border`;
 
   return (
     <div className={containerClass}>
       {/* Тонкий цветовой маркер цеха */}
       <div className={`absolute inset-x-0 top-0 h-[3px] pointer-events-none z-10 ${deptStripeClass}`} />
 
-      {/* Слой пульсации дедлайна */}
+      {/* Мягкая подсветка кромки для срочных дедлайнов */}
       {deadlineStatus === 'critical' && (
-        <div className="absolute inset-0 rounded-xl border-2 border-red-500 animate-pulse pointer-events-none z-10" />
+        <div className="absolute inset-0 rounded-xl border border-red-500/70 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.25),0_0_20px_-6px_rgba(239,68,68,0.35)] pointer-events-none z-10" />
       )}
       {deadlineStatus === 'warning' && (
-        <div className="absolute inset-0 rounded-xl border-2 border-brand animate-pulse pointer-events-none z-10" />
+        <div className="absolute inset-0 rounded-xl border border-amber-500/60 shadow-[inset_0_0_0_1px_rgba(245,158,11,0.2),0_0_16px_-6px_rgba(245,158,11,0.28)] pointer-events-none z-10" />
       )}
 
       {/* ЗАГОЛОВОК И ОПИСАНИЕ - КЛИКАБЕЛЬНЫЕ */}
@@ -80,8 +80,14 @@ export const OrderCard = React.memo(function OrderCard({ order, onView, onEdit, 
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
              {order.preview_url && <span className="text-[10px] text-primary bg-primary/10 border border-primary/20 px-2 py-1 rounded uppercase font-bold whitespace-nowrap">Эскиз</span>}
-             <span className={`text-[10px] px-2 py-1 rounded uppercase font-bold whitespace-nowrap ${order.department === 'print' ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400' : order.department === 'production' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'}`}>
-               {order.department === 'print' ? '🖨 Печать' : order.department === 'production' ? '🏭 Изготовление' : '🛠 Монтаж'}
+             <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded uppercase font-bold whitespace-nowrap ${order.department === 'print' ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400' : order.department === 'production' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'}`}>
+               {order.department === 'print' ? (
+                 <><Printer className="w-3 h-3 shrink-0" /> Печать</>
+               ) : order.department === 'production' ? (
+                 <><Factory className="w-3 h-3 shrink-0" /> Изготовление</>
+               ) : (
+                 <><Wrench className="w-3 h-3 shrink-0" /> Монтаж</>
+               )}
              </span>
           </div>
         </div>
@@ -94,7 +100,10 @@ export const OrderCard = React.memo(function OrderCard({ order, onView, onEdit, 
       <div className="space-y-2 text-sm mb-4 bg-background/50 p-3 rounded-lg border border-border/50 relative z-20">
         <div className="flex justify-between items-center gap-2">
           <span className="text-muted-foreground shrink-0">Дедлайн:</span>
-          <span className={`font-bold text-right ${deadlineStatus === 'critical' ? 'text-red-500' : deadlineStatus === 'warning' ? 'text-brand' : 'text-foreground'}`}>
+          <span className={`inline-flex items-center justify-end gap-1.5 font-bold text-right ${deadlineStatus === 'critical' ? 'text-red-500' : deadlineStatus === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'}`}>
+            {deadlineStatus === 'critical' && (
+              <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+            )}
             {order.deadline ? new Date(order.deadline).toLocaleDateString('ru-RU') : '—'}
           </span>
         </div>

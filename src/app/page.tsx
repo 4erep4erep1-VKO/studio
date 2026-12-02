@@ -8,7 +8,8 @@ import {
   Users, User, LayoutDashboard, Search, Bell, 
   Trash2, UserPlus, CheckCircle2, Clock, 
   BarChart3, X, LogOut, ShieldCheck, Download,
-  ChevronDown, ChevronUp, Flame, Calendar
+  ChevronDown, ChevronUp, Flame, Calendar,
+  Columns3, List, Globe, Layers
 } from 'lucide-react';
 import { Order, OrderTemplate } from '@/lib/types';
 import OrderForm from '@/components/orders/OrderForm';
@@ -16,6 +17,7 @@ import { OrderCard } from '@/components/orders/OrderCard';
 import OrderListManager from '@/components/orders/OrderListManager';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 async function fetchAllOrders(searchQuery = '') {
   const sanitizedQuery = searchQuery.trim().replace(/[,()]/g, ' ');
@@ -759,18 +761,22 @@ export default function Dashboard() {
 
   if (!isAuthenticated) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background p-4">
-        <div className="bg-card p-8 rounded-2xl border border-border border-t-4 border-t-primary shadow-xl w-full max-w-sm text-center">
+      <div className="relative overflow-hidden flex items-center justify-center min-h-screen bg-background glass-ambient-bg p-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full bg-primary/15 blur-3xl"
+        />
+        <div className="relative z-10 glass-elevated squircle p-8 rounded-2xl border-t-2 border-t-primary/70 w-full max-w-sm text-center">
           <h2 className="text-2xl font-bold mb-6 text-foreground tracking-tight">Montazhka <span className="text-primary">PRO</span></h2>
-          <input type="password" placeholder="ПИН-код" className="w-full h-11 px-3 bg-background border border-border rounded-lg mb-4 text-center outline-none focus:border-primary transition" onKeyDown={e => e.key === 'Enter' && handleLogin()} onChange={e => setPassword(e.target.value)} />
-          <Button onClick={handleLogin} disabled={isLoggingIn} className="w-full bg-primary hover:bg-primary/90 h-12">{isLoggingIn ? '...' : 'Войти'}</Button>
+          <input type="password" placeholder="ПИН-код" className="w-full h-11 px-3 bg-background/70 backdrop-blur-sm border border-border rounded-xl mb-4 text-center outline-none focus:border-primary transition" onKeyDown={e => e.key === 'Enter' && handleLogin()} onChange={e => setPassword(e.target.value)} />
+          <Button onClick={handleLogin} disabled={isLoggingIn} className="w-full bg-primary hover:bg-primary/90 h-12 rounded-xl">{isLoggingIn ? '...' : 'Войти'}</Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 pb-24 bg-background min-h-screen text-foreground transition-colors duration-300">
+    <div className="p-4 sm:p-6 pb-24 bg-background glass-ambient-top min-h-screen text-foreground transition-colors duration-300">
       <div className="max-w-7xl mx-auto">
         
         {/* СТАТИСТИКА */}
@@ -778,7 +784,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => { setView('orders'); setDisplayMode('kanban'); setActiveTab('all'); setSelectedWorkerId('all'); }}
-            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 shadow-sm hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'all' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
+            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 glass-card-sheen squircle hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'all' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
           >
             <div className="p-3 bg-primary/10 rounded-lg shrink-0"><BarChart3 className="text-primary" /></div>
             <div><p className="text-xs text-muted-foreground font-bold">Заказы</p><p className="text-2xl font-bold">{stats.total}</p></div>
@@ -786,7 +792,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => { setView('orders'); setDisplayMode('kanban'); setActiveTab('active'); setSelectedWorkerId('all'); }}
-            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 shadow-sm hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'active' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
+            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 glass-card-sheen squircle hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'active' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
           >
             <div className="p-3 bg-amber-500/15 rounded-lg shrink-0"><Clock className="text-amber-600 dark:text-amber-400" /></div>
             <div><p className="text-xs text-muted-foreground font-bold">В работе</p><p className="text-2xl font-bold">{inProgressCount}</p></div>
@@ -794,16 +800,16 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => { setView('orders'); setDisplayMode('kanban'); setActiveTab('completed'); setSelectedWorkerId('all'); }}
-            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 shadow-sm hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'completed' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
+            className={`text-left bg-card p-4 rounded-xl border border-border flex items-center gap-4 glass-card-sheen squircle hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] transition-all duration-200 cursor-pointer ${view === 'orders' && displayMode === 'kanban' && activeTab === 'completed' && selectedWorkerId === 'all' ? 'ring-2 ring-primary/35 border-primary/50' : ''}`}
           >
             <div className="p-3 bg-emerald-500/10 rounded-lg shrink-0"><CheckCircle2 className="text-emerald-500" /></div>
             <div><p className="text-xs text-muted-foreground font-bold">Сделано</p><p className="text-2xl font-bold">{stats.done}</p></div>
           </button>
-          <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-4">
+          <div className="bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-4">
             <div className="p-3 bg-red-500/10 rounded-lg shrink-0"><X className="text-red-500" /></div>
             <div><p className="text-xs text-muted-foreground font-bold">Отменено</p><p className="text-2xl font-bold">{stats.cancelled}</p></div>
           </div>
-          <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-4 relative">
+          <div className="bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-4 relative">
              <div className="p-3 bg-muted rounded-lg shrink-0">
                 <Bell className={notifications.length > 0 ? "text-primary animate-pulse" : "text-muted-foreground"} />
              </div>
@@ -832,21 +838,43 @@ export default function Dashboard() {
         {/* ПЕРЕКЛЮЧАТЕЛИ И КНОПКИ */}
         <div className="flex flex-wrap justify-between items-center mb-8 gap-4">
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-            <div className="h-10 inline-flex items-center bg-card p-1 rounded-xl border border-border shadow-sm">
-              <button onClick={() => setView('orders')} className={`h-8 px-3.5 sm:px-4 rounded-lg text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition active:scale-[0.98] ${view === 'orders' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>Заказы</button>
-              <button onClick={() => setView('staff')} className={`h-8 px-3.5 sm:px-4 rounded-lg text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${view === 'staff' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                <span>Команда</span>
-                <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-bold leading-none ${view === 'staff' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                  {profiles.length}
-                </span>
-              </button>
-            </div>
+            <SegmentedControl
+              value={view}
+              onValueChange={setView}
+              ariaLabel="Основной раздел"
+              options={[
+                {
+                  value: 'orders',
+                  label: 'Заказы',
+                  icon: <LayoutDashboard className="w-3.5 h-3.5" />,
+                },
+                {
+                  value: 'staff',
+                  label: 'Команда',
+                  icon: <Users className="w-3.5 h-3.5" />,
+                  badge: profiles.length,
+                },
+              ]}
+            />
             
             {view === 'orders' && (
-              <div className="h-10 inline-flex items-center bg-card p-1 rounded-xl border border-border shadow-sm">
-                <button onClick={() => setDisplayMode('kanban')} className={`h-8 px-3.5 sm:px-4 rounded-lg text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition active:scale-[0.98] ${displayMode === 'kanban' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>📊 Канбан</button>
-                <button onClick={() => setDisplayMode('list')} className={`h-8 px-3.5 sm:px-4 rounded-lg text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition active:scale-[0.98] ${displayMode === 'list' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>📋 Список</button>
-              </div>
+              <SegmentedControl
+                value={displayMode}
+                onValueChange={setDisplayMode}
+                ariaLabel="Режим отображения заказов"
+                options={[
+                  {
+                    value: 'kanban',
+                    label: 'Канбан',
+                    icon: <Columns3 className="w-3.5 h-3.5" />,
+                  },
+                  {
+                    value: 'list',
+                    label: 'Список',
+                    icon: <List className="w-3.5 h-3.5" />,
+                  },
+                ]}
+              />
             )}
           </div>
           <div className="flex gap-2 w-full md:w-auto">
@@ -916,13 +944,19 @@ export default function Dashboard() {
                       </button>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-card p-1 rounded-lg border border-border w-full lg:w-auto lg:ml-auto">
-                    {['active', 'general', 'completed', 'all'].map(t => (
-                      <button key={t} onClick={() => setActiveTab(t as any)} className={`h-8 px-3 rounded-md text-xs font-bold whitespace-nowrap inline-flex items-center justify-center transition ${activeTab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                        {t === 'active' ? '🔥 Актив' : t === 'general' ? '🌍 Общие' : t === 'completed' ? '✅ Архив' : '📦 Все'}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedControl
+                    value={activeTab}
+                    onValueChange={setActiveTab}
+                    size="sm"
+                    ariaLabel="Фильтр статуса заказов"
+                    gridClassName="grid grid-cols-2 sm:inline-flex items-center gap-1 w-full lg:w-auto lg:ml-auto"
+                    options={[
+                      { value: 'active', label: 'Актив', icon: <Flame className="w-3.5 h-3.5" /> },
+                      { value: 'general', label: 'Общие', icon: <Globe className="w-3.5 h-3.5" /> },
+                      { value: 'completed', label: 'Архив', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+                      { value: 'all', label: 'Все', icon: <Layers className="w-3.5 h-3.5" /> },
+                    ]}
+                  />
                 </div>
 
                 {loading ? (
@@ -995,14 +1029,14 @@ export default function Dashboard() {
           <div className="space-y-6">
             {/* СВОДНАЯ ПАНЕЛЬ ЗАНЯТОСТИ */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-3.5">
+              <div className="bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-3.5">
                 <div className="p-2.5 bg-emerald-500/10 rounded-lg shrink-0 text-lg leading-none">🟢</div>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground font-bold">Свободны сейчас</p>
                   <p className="text-2xl font-bold">{workloadStats.freeStaffCount}</p>
                 </div>
               </div>
-              <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-3.5">
+              <div className="bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-3.5">
                 <div className="p-2.5 bg-amber-500/10 rounded-lg shrink-0 text-lg leading-none">👷</div>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground font-bold">В работе у команды</p>
@@ -1012,7 +1046,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => openWorkerOnKanban('unassigned')}
-                className="text-left bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-3.5 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/40 active:scale-[0.99] transition-all duration-200 cursor-pointer"
+                className="text-left bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-3.5 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/40 active:scale-[0.99] transition-all duration-200 cursor-pointer"
                 title="Открыть нераспределённые заказы на Канбане"
               >
                 <div className="p-2.5 bg-primary/10 rounded-lg shrink-0 text-lg leading-none">🔓</div>
@@ -1021,7 +1055,7 @@ export default function Dashboard() {
                   <p className="text-2xl font-bold">{workloadStats.freeActiveCount}</p>
                 </div>
               </button>
-              <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex items-center gap-3.5">
+              <div className="bg-card p-4 rounded-xl border border-border glass-card-sheen squircle flex items-center gap-3.5">
                 <div className="p-2.5 bg-destructive/10 rounded-lg shrink-0"><Flame className="w-5 h-5 text-destructive" /></div>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground font-bold">Горящие дедлайны</p>
@@ -1036,22 +1070,16 @@ export default function Dashboard() {
                 <h2 className="text-lg font-bold text-foreground">Занятость сотрудников</h2>
                 <p className="text-xs text-muted-foreground">Нажмите на блок заказов в карточке, чтобы увидеть активные объекты сотрудника</p>
               </div>
-              <div className="h-9 inline-flex items-center bg-card p-1 rounded-xl border border-border shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => setStaffSortBy('load')}
-                  className={`h-7 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${staffSortBy === 'load' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                  Сначала свободные
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStaffSortBy('name')}
-                  className={`h-7 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${staffSortBy === 'name' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                  По алфавиту
-                </button>
-              </div>
+              <SegmentedControl
+                value={staffSortBy}
+                onValueChange={setStaffSortBy}
+                size="sm"
+                ariaLabel="Сортировка сотрудников"
+                options={[
+                  { value: 'load', label: 'Сначала свободные' },
+                  { value: 'name', label: 'По алфавиту' },
+                ]}
+              />
             </div>
 
             {/* СЕТКА СОТРУДНИКОВ */}
@@ -1189,14 +1217,14 @@ export default function Dashboard() {
           setIsModalOpen(open);
           if (!open) setDuplicateOrder(null);
         }}>
-          <DialogContent className="max-w-xl bg-card border-border text-foreground p-0 shadow-2xl overflow-hidden">
+          <DialogContent className="max-w-xl text-foreground p-0 overflow-hidden">
             <DialogHeader className="p-6 pb-0"><DialogTitle className="pr-8 text-xl font-bold uppercase italic tracking-tight text-foreground">Параметры объекта</DialogTitle></DialogHeader>
             <OrderForm orderId={editingOrderId} duplicateFrom={duplicateOrder} onSave={() => { setIsModalOpen(false); setDuplicateOrder(null); fetchAllData(); }} creatorId={currentUserId || ''} editorName={currentUserName || undefined} />
           </DialogContent>
         </Dialog>
 
         <Dialog open={isExportModalOpen} onOpenChange={setIsExportModalOpen}>
-          <DialogContent className="max-w-sm bg-card border-border text-foreground shadow-2xl">
+          <DialogContent className="max-w-sm text-foreground">
             <DialogHeader><DialogTitle className="pr-8 text-lg font-bold text-foreground">Выгрузка в Excel</DialogTitle></DialogHeader>
             <div className="flex flex-col gap-4 py-2">
               <div><label className="block text-xs font-bold text-muted-foreground uppercase mb-1">С даты:</label><input type="date" value={exportStart} onChange={e => setExportStart(e.target.value)} className="w-full h-10 px-3 bg-background border border-border rounded outline-none focus:border-primary" /></div>
@@ -1210,7 +1238,7 @@ export default function Dashboard() {
           setIsAssignModalOpen(open);
           if (!open) setAssignPreviewStaffId(null);
         }}>
-          <DialogContent className="max-w-md bg-card border-border text-foreground shadow-2xl">
+          <DialogContent className="max-w-md text-foreground">
             <DialogHeader>
               <DialogTitle className="pr-8 text-lg font-bold text-foreground">Кому передать в работу?</DialogTitle>
             </DialogHeader>
@@ -1284,7 +1312,7 @@ export default function Dashboard() {
             setCompletionPhotos([]);
           }
         }}>
-          <DialogContent className="max-w-lg border-border bg-card text-card-foreground shadow-2xl">
+          <DialogContent className="max-w-lg text-card-foreground">
             <DialogHeader>
               <DialogTitle className="pr-8 text-lg font-bold text-card-foreground">Завершение заказа</DialogTitle>
             </DialogHeader>
@@ -1309,7 +1337,7 @@ export default function Dashboard() {
         </Dialog>
 
         <Dialog open={!!viewingOrder} onOpenChange={() => setViewingOrder(null)}>
-          <DialogContent className="max-w-2xl bg-card border-border text-foreground shadow-2xl overflow-y-auto max-h-[90vh] custom-scrollbar">
+          <DialogContent className="max-w-2xl text-foreground overflow-y-auto max-h-[90vh] custom-scrollbar">
             <DialogHeader>
               <DialogTitle className="pr-8 text-xl font-bold text-foreground uppercase">Полная информация о заказе</DialogTitle>
             </DialogHeader>
